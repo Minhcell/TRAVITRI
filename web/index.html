@@ -194,6 +194,10 @@
     /* Popup custom styles */
     .cell-popup{min-width:220px;font-size:12px;line-height:1.7}
     .cell-popup b{color:#1565c0}
+    .leaflet-popup-pane{z-index:1002}
+    .cell-popup .cgi-head{font-size:13px;font-weight:bold;color:#fff;background:#37474f;border-radius:6px;padding:5px 8px;margin-bottom:6px;word-break:break-all}
+    .cell-popup .cgi-head small{display:block;font-weight:normal;font-size:11.5px;opacity:.95;margin-top:2px}
+    .cell-popup .cgi-change{background:#fff8e1;border:1px solid #ffcc80;border-radius:6px;padding:4px 7px;margin-bottom:6px;font-size:12px;word-break:break-all}
     .cell-popup .popup-title{font-size:14px;font-weight:bold;color:#e53935;margin-bottom:6px;border-bottom:1px solid #e0e0e0;padding-bottom:4px}
     .cell-popup .popup-sub{font-size:11px;color:#555;margin-top:8px;border-top:1px dashed #e0e0e0;padding-top:6px}
     .cell-popup .popup-sub-title{font-weight:bold;color:#555;margin-bottom:3px;font-size:11px}
@@ -368,6 +372,7 @@
         <select id="btsSectorShape" onchange="BTSOverlay&&BTSOverlay.setSectorShape(this.value)" style="font-size:11px;padding:2px 4px;border-radius:5px">
           <option value="pattern">Búp sóng (pattern)</option>
           <option value="wedge">Quạt</option>
+          <option value="hidden">Ẩn (búp sóng & quạt)</option>
         </select>
       </label>
       <button class="btn-green" style="padding:4px 8px;font-size:11px" onclick="BTSOverlay&&BTSOverlay.clearFilter()">👁️ Hiện tất cả lớp</button>
@@ -869,6 +874,22 @@ function addBtsMarker(lat, lon, labelHtml, popupHtml, caseType) {
 }
 
 // ============================================================
+//  TIÊU ĐỀ GHIM: CGI cần tra + CGI gốc → cell tra được
+// ============================================================
+function cgiHeadHtml(raw, origFull, traFull) {
+  raw = (raw == null ? '' : String(raw)).trim();
+  origFull = origFull || traFull || raw;
+  traFull = traFull || origFull;
+  var h = '<div class="cgi-head">🔎 CGI cần tra: ' + (raw || origFull);
+  if (raw && raw.replace(/\s/g,'') !== origFull) h += '<small>= ' + origFull + ' (MCC.MNC.LAC.CID)</small>';
+  h += '</div>';
+  if (traFull !== origFull) {
+    h += '<div class="cgi-change">🔁 <b>CGI gốc:</b> ' + origFull + '<br>➡️ <b>Đổi sang cell tra được:</b> ' + traFull + '</div>';
+  }
+  return h;
+}
+
+// ============================================================
 //  POPUP CELL GỐC
 // ============================================================
 function buildOriginalCellPopup(info, subCells, btsInfo) {
@@ -895,6 +916,7 @@ function buildOriginalCellPopup(info, subCells, btsInfo) {
     subHtml += '</div>';
   }
   return '<div class="cell-popup">' +
+    cgiHeadHtml(info.rawCell, info.origFull, info.cellIdFull) +
     '<div class="popup-title">⭐ Cell gốc – Đuôi ' + info.suffix + '</div>' +
     '<b>Cell ID:</b> ' + info.cellIdFull + '<br>' +
     '<b>Vĩ độ:</b> ' + info.lat.toFixed(6) + '<br>' +
@@ -920,6 +942,7 @@ function buildSubCellPopup(info, btsInfo) {
     brgHtml = '<b>Hướng từ BTS:</b> ' + bearingToDir(b2) + ' (' + Math.round(b2) + '°)<br>';
   }
   return '<div class="cell-popup">' +
+    cgiHeadHtml(info.rawCell, info.origFull, info.cellIdFull) +
     '<div class="popup-title" style="color:#1565c0">📱 Cell phụ – Đuôi ' + info.suffix + '</div>' +
     '<b>Cell ID:</b> ' + info.cellIdFull + '<br>' +
     '<b>Vĩ độ:</b> ' + info.lat.toFixed(6) + '<br>' +
@@ -1043,6 +1066,7 @@ function createResultItem(stt, info, btsInfo, subCells) {
   if (info.isOriginal) lines.push('⭐ CELL GỐC (đuôi ' + info.suffix + ')');
   else lines.push('📱 Cell phụ (đuôi ' + info.suffix + ')');
   lines.push('Cell: ' + info.cellIdFull);
+  if (info.origFull && info.origFull !== info.cellIdFull) lines.push('🔁 CGI gốc: ' + info.origFull + ' → ' + info.cellIdFull);
   lines.push('Vĩ/Kinh: ' + info.lat.toFixed(6) + ', ' + info.lon.toFixed(6));
   lines.push('Địa chỉ: ' + (info.address || '-'));
   lines.push('Mạng: ' + (info.tech||'').toUpperCase());
@@ -1177,6 +1201,7 @@ async function searchCells() {
         var d = r.data;
         var info = {
           cellIdFull: mccOrig+"."+mncOrig+"."+lacOrig+"."+cidOrig,
+          rawCell: rawCell, origFull: mccOrig+"."+mncOrig+"."+lacOrig+"."+cidOrig,
           suffix: suffixOrig, isOriginal: true,
           lat: d.lat, lon: d.lon, address: d.address, tech: r.tech, accuracy: d.accuracy
         };
@@ -1221,6 +1246,7 @@ async function searchCells() {
         var d2 = r2.data;
         var info2 = {
           cellIdFull: tCellFull, suffix: tSuffix, isOriginal: isOrig,
+          rawCell: rawCell, origFull: mccOrig + "." + mncOrig + "." + lacOrig + "." + cidOrig,
           lat: d2.lat, lon: d2.lon, address: d2.address, tech: r2.tech, accuracy: d2.accuracy
         };
 
@@ -1286,6 +1312,10 @@ async function searchCells() {
       window.__allSites.push(_site);
     }
 
+    if (!origInfo && subInfos.length && subInfos[0] && subInfos[0].marker) {
+      subInfos[0].marker.addTo(markersLayer);
+      L.circle([subInfos[0].lat, subInfos[0].lon],{radius:subInfos[0].accuracy||200,color:'#ff8f00',fillOpacity:0.09,weight:1.5}).addTo(markersLayer);
+    }
     if (origInfo && origInfo.marker) {
       origInfo.marker.setPopupContent(buildOriginalCellPopup(origInfo, subInfos, btsInfo), {maxWidth:300});
     }
@@ -1392,7 +1422,7 @@ function showHistory() {
       var ad=document.createElement("div"); ad.className="result-actions";
       var gl=document.createElement("a"); gl.className="g-button"; gl.target="_blank"; gl.href="https://www.google.com/maps?q="+row.Lat+","+row.Lon; gl.innerHTML="G";
       ad.appendChild(gl); div.appendChild(td); div.appendChild(ad);
-      div.onclick=function(){ if(!row.Lat||!row.Lon)return; markersLayer.clearLayers(); L.marker([row.Lat,row.Lon]).addTo(markersLayer).bindPopup('<b>Cell</b><br>'+txt.replace(/\n/g,'<br>')).openPopup(); L.circle([row.Lat,row.Lon],{radius:row.KhoảngCách||300,color:'red',fillOpacity:0.1}).addTo(markersLayer); map.setView([row.Lat,row.Lon],16); };
+      div.onclick=function(){ if(!row.Lat||!row.Lon)return; markersLayer.clearLayers(); var _pc=parseCell(row.CellGốc||''), _of=_pc.success?(_pc.parsed.mcc+'.'+_pc.parsed.mnc+'.'+_pc.parsed.lac+'.'+_pc.parsed.cellid):(row.CellTraCứu||''); L.marker([row.Lat,row.Lon]).addTo(markersLayer).bindPopup('<div class="cell-popup">'+cgiHeadHtml(row.CellGốc,_of,row.CellTraCứu||_of)+'<b>Cell</b><br>'+txt.replace(/\n/g,'<br>')+'</div>').openPopup(); L.circle([row.Lat,row.Lon],{radius:row.KhoảngCách||300,color:'red',fillOpacity:0.1}).addTo(markersLayer); map.setView([row.Lat,row.Lon],16); };
       resultsDiv.appendChild(div);
       if(row.Lat&&row.Lon){L.marker([row.Lat,row.Lon]).addTo(markersLayer);bounds.push([row.Lat,row.Lon]);}
       sttG++;
@@ -1986,6 +2016,7 @@ async function searchCellOnly() {
       var gUrl = "https://www.google.com/maps?q=" + d.lat + "," + d.lon;
       marker.bindPopup(
         '<div class="cell-popup">' +
+        cgiHeadHtml(line, cellFull, cellFull) +
         '<div class="popup-title">📍 ' + cellFull + '</div>' +
         '<b>Vĩ độ:</b> ' + d.lat.toFixed(6) + '<br>' +
         '<b>Kinh độ:</b> ' + d.lon.toFixed(6) + '<br>' +
@@ -2420,6 +2451,7 @@ function buildBulkPopup(orderNo, g, cellFull, d, tech){
   }).join('<br>');
   var addrs=Array.from(new Set(g.occ.map(function(oc){ return valStr(oc.fileAddr); }).filter(Boolean)));
   var html='<div class="cell-popup">';
+  html+=cgiHeadHtml(g.cellStr, cellFull, cellFull);
   html+='<div class="popup-title" style="color:'+meta.color+'">📍 #'+orderNo+' '+meta.name+'</div>';
   html+='<b>Cell:</b> '+cellFull+'<br>';
   html+='<b>Số lần xuất hiện:</b> '+g.occ.length+'<br>';
@@ -2586,11 +2618,13 @@ function showImportStatus(msg,isErr,isWarn) {
 //  Tối ưu: site dạng canvas luôn hiện; sector chỉ vẽ trong khung
 //  nhìn khi zoom đủ lớn → 14k sector không làm chậm máy.
 // ============================================================
+try{ if(window.L&&L.Popup){ L.Popup.prototype.options.autoPanPaddingTopLeft=L.point(10,20); } }catch(e){}
 var BTSOverlay = (function(){
   var rdr, siteLayer, sectorLayer, nearestLayer, datasets=[], activeFilter=null, hullCache=null;
   var STORE_KEY='btsLayersV1';
   var SECTOR_ZOOM=14, SECTOR_R=200, SECTOR_HPBW=65, SECTOR_FB=25;
   var showSites=true, showSectors=true, sectorShape='pattern';
+  try{ var _ss=localStorage.getItem('btsSectorShape'); if(_ss==='pattern'||_ss==='wedge'||_ss==='hidden') sectorShape=_ss; }catch(e){}
   // HPBW + bán kính riêng theo công nghệ (5G thu gọn hơn)
   var TECH_PAT={'2G':{hpbw:65,r:260},'3G':{hpbw:65,r:240},'4G':{hpbw:65,r:220},'5G':{hpbw:40,r:150},'':{hpbw:65,r:200}};
   function classTech(v){var s=(''+v).toUpperCase();if(/5G|NR/.test(s))return '5G';if(/4G|LTE/.test(s))return '4G';if(/3G|UMTS|WCDMA/.test(s))return '3G';if(/2G|GSM/.test(s))return '2G';return '';}
@@ -2667,14 +2701,18 @@ var BTSOverlay = (function(){
     var ctl=L.control({position:'topright'});
     ctl.onAdd=function(){
       var d=L.DomUtil.create('div','leaflet-bar');
-      d.style.cssText='background:#fff;padding:6px 8px;font:12px/1.45 sans-serif;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.3);max-width:180px';
+      d.style.cssText='background:#fff;padding:6px 8px;font:12px/1.45 sans-serif;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.3);max-width:180px;margin-top:88px';
       d.innerHTML=
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">'+
           '<span style="font-weight:600">📡 Sector</span>'+
+          '<span style="display:flex;gap:3px">'+
           '<button id="mapGear" title="Cài đặt" style="border:1px solid #ccc;border-radius:5px;background:#f4f4f4;cursor:pointer;padding:0 6px">⚙</button>'+
+          '<button id="mapFold" title="Ẩn / hiện khung" style="border:1px solid #ccc;border-radius:5px;background:#f4f4f4;cursor:pointer;padding:0 6px">▴</button>'+
+          '</span>'+
         '</div>'+
+        '<div id="mapBody">'+
         '<label style="display:block;margin-top:3px"><input type="checkbox" id="mapShowSec" checked> Hiện (zoom≥14)</label>'+
-        '<label style="display:block;margin-top:2px">Kiểu: <select id="mapShape" style="font-size:12px"><option value="pattern">Búp sóng</option><option value="wedge">Quạt</option></select></label>'+
+        '<label style="display:block;margin-top:2px">Kiểu: <select id="mapShape" style="font-size:12px"><option value="pattern">Búp sóng</option><option value="wedge">Quạt</option><option value="hidden">Ẩn</option></select></label>'+
         '<div id="mapAdv" style="display:none;border-top:1px solid #e2e2e2;margin-top:5px;padding-top:5px">'+
           '<div style="font-weight:600;margin-bottom:2px">Nhà mạng</div>'+
           '<div id="mapOps" style="display:flex;flex-wrap:wrap;gap:3px"></div>'+
@@ -2682,6 +2720,7 @@ var BTSOverlay = (function(){
           '<label>Công nghệ: <select id="mapTech" style="font-size:12px"><option>2G</option><option>3G</option><option selected>4G</option><option>5G</option></select></label>'+
           '<label style="display:block;margin-top:3px">HPBW: <b id="hpbwVal"></b>°<input type="range" id="hpbwSld" min="10" max="120" step="1" style="width:100%"></label>'+
           '<label style="display:block">Bán kính: <b id="radVal"></b> m<input type="range" id="radSld" min="50" max="600" step="10" style="width:100%"></label>'+
+        '</div>'+
         '</div>';
       L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
       return d;
@@ -2691,8 +2730,15 @@ var BTSOverlay = (function(){
       var sec=document.getElementById('mapShowSec'), sh=document.getElementById('mapShape');
       if(sec)sec.onchange=function(){ BTSOverlay.setShowSectors(sec.checked); };
       if(sh)sh.onchange=function(){ BTSOverlay.setSectorShape(sh.value); };
+      if(sh)sh.value=sectorShape;
+      var pnl=document.getElementById('btsSectorShape'); if(pnl)pnl.value=sectorShape;
+      // nút ▴/▾: thu gọn khung sector, chỉ còn tiêu đề; bấm lại để hiện
+      var fold=document.getElementById('mapFold'), body=document.getElementById('mapBody');
+      function setFold(f){ if(!body)return; body.style.display=f?'none':'block'; fold.textContent=f?'▾':'▴'; try{localStorage.setItem('btsMapFold',f?'1':'0');}catch(e){} }
+      var f0=false; try{ f0=localStorage.getItem('btsMapFold')==='1'; }catch(e){}
+      if(fold){ fold.onclick=function(){ setFold(body.style.display!=='none'); }; setFold(f0); }
       var gear=document.getElementById('mapGear'), adv=document.getElementById('mapAdv');
-      if(gear)gear.onclick=function(){ adv.style.display=(adv.style.display==='none')?'block':'none'; };
+      if(gear)gear.onclick=function(){ if(body&&body.style.display==='none'){ setFold(false); adv.style.display='block'; return; } adv.style.display=(adv.style.display==='none')?'block':'none'; };
       // nút chọn nhanh nhà mạng → đồng bộ với ô "Bản đồ nhà mạng"
       var ops=[['all','Tất cả'],['1','Mobi'],['2','Vina'],['4','Viettel'],['5','VNM']];
       var wrap=document.getElementById('mapOps');
@@ -2723,7 +2769,7 @@ var BTSOverlay = (function(){
   }
   function renderViewport(){
     sectorLayer.clearLayers();
-    if(!showSectors||map.getZoom()<SECTOR_ZOOM) return;
+    if(!showSectors||sectorShape==='hidden'||map.getZoom()<SECTOR_ZOOM) return;
     var bb=map.getBounds().pad(0.25);
     datasets.forEach(function(ds){ if(!visible(ds)) return; ds.bts.forEach(function(s){
       if(bb.contains([s.la,s.lo])) drawSiteSectors(s,ds,sectorLayer);
@@ -3035,7 +3081,7 @@ var BTSOverlay = (function(){
            count:function(){return datasets.reduce(function(a,d){return a+d.bts.length;},0);},
            setShowSites:function(v){showSites=v;renderSites();},
            setShowSectors:function(v){showSectors=v;var a=document.getElementById('btsShowSectors'),b=document.getElementById('mapShowSec');if(a)a.checked=v;if(b)b.checked=v;renderViewport();},
-           setSectorShape:function(v){sectorShape=v;var a=document.getElementById('btsSectorShape'),b=document.getElementById('mapShape');if(a)a.value=v;if(b)b.value=v;renderViewport();},
+           setSectorShape:function(v){sectorShape=v;try{localStorage.setItem('btsSectorShape',v);}catch(e){}var a=document.getElementById('btsSectorShape'),b=document.getElementById('mapShape');if(a)a.value=v;if(b)b.value=v;renderViewport();},
            getTechPat:function(t){return TECH_PAT[t]||TECH_PAT['']; },
            setTechPat:function(t,key,val){ if(TECH_PAT[t]){ TECH_PAT[t][key]=val; renderViewport(); } },
            addJsFiles:addJsFiles };
