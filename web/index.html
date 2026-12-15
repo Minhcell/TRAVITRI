@@ -332,14 +332,14 @@
       </select>
     </div>
     <div class="button-row">
-      <button onclick="searchCells()">Tra Cell + BTS</button>
+      <button onclick="searchCells()">🔒 Tra Cell + BTS</button>
       <button class="btn-green" onclick="searchCellOnly()">Tra Cell</button>
       <button class="btn-red" onclick="clearResults()">Xóa</button>
     </div>
     <div class="section-title">🎯 Giao quạt nhiều trạm (định vị thuê bao)</div>
     <div class="button-row">
-      <button class="btn-purple" onclick="gomTramGiaoQuat()">➕ Gom trạm</button>
-      <button class="btn-orange" onclick="giaoQuatNhieuTram()">🎯 Giao quạt N trạm</button>
+      <button class="btn-purple" onclick="gomTramGiaoQuat()">🔒 Gom trạm</button>
+      <button class="btn-orange" onclick="giaoQuatNhieuTram()">🔒 Giao quạt N trạm</button>
       <button class="btn-red" onclick="xoaGiaoQuat()">🗑️ Xoá</button>
     </div>
     <div class="section-title">📡 Lớp BTS bản đồ (MobiFone + KML/KMZ/Excel)</div>
@@ -387,7 +387,7 @@
     </div>
     <div class="section-title">📊 Tra nhiều cell từ file (theo tiêu đề cột)</div>
     <div class="button-row">
-      <button class="btn-purple" onclick="importBulkFile()">📊 Tra File → Ghim bản đồ</button>
+      <button class="btn-purple" onclick="importBulkFile()">🔒 Tra File → Ghim bản đồ</button>
       <button class="btn-orange" onclick="openRouteGoogleMaps()">🗺️ Lộ trình Google Maps</button>
     </div>
     <input type="file" id="fileInputBulk" accept=".xlsx,.xls,.csv,.docx,.doc" style="display:none" multiple>
@@ -3185,6 +3185,26 @@ function applyMapOperator(){
     var p=document.getElementById('controlPanel');
     if(b&&p&&!b.onclick){ b.onclick=function(){ p.classList.add('open'); }; }
   });
+})();
+</script>
+<script>
+(function(){
+  function el(){ return document.getElementById('cellInput') || window.cellInputEl; }
+  function ok(){ var e=el(); var v=e?String(e.value||'').replace(/^\s+/,''):''; return v.charCodeAt(0)===35; }
+  function strip(){ var e=el(); if(!e) return; e.value=e.value.split('\n').map(function(x){ return x.replace(/^\s*#+\s*/,''); }).join('\n'); }
+  function back(){ var e=el(); if(!e) return; if(e.value.trim() && e.value.replace(/^\s+/,'').charCodeAt(0)!==35) e.value='#'+e.value.replace(/^\s+/,''); }
+  function g(n, s2){
+    var f=window[n]; if(typeof f!=='function') return;
+    window[n]=function(){
+      if(!ok()) return;
+      if(!s2) return f.apply(this, arguments);
+      strip();
+      var r; try{ r=f.apply(this, arguments); }catch(x){ back(); throw x; }
+      if(r && typeof r.then==='function') return r.then(function(v){ back(); return v; }, function(x){ back(); throw x; });
+      back(); return r;
+    };
+  }
+  g('searchCells', 1); g('gomTramGiaoQuat'); g('giaoQuatNhieuTram'); g('importBulkFile');
 })();
 </script>
 </body>
