@@ -225,6 +225,11 @@ jobs:
           echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n' | base64 -d > "$RUNNER_TEMP/signing.keystore"
           ls -l "$RUNNER_TEMP/signing.keystore"
 
+      - name: Chèn khóa kích hoạt
+        env:
+          PUB: ${{ secrets.UNLOCK_PUBKEY }}
+          PUB_DEFAULT: ""
+        run: bash "$GITHUB_WORKSPACE/tools/unlock/inject.sh"
       - name: Build APK + AAB
         working-directory: ${{ steps.find.outputs.dir }}
         env:
